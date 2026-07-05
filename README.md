@@ -1,36 +1,68 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ML Playground
 
-## Getting Started
+ML Playground is a free, browser-only learning app for common machine learning
+algorithms. Users choose an algorithm, enter 5, 10, or 20 rows, train the model
+locally, run predictions, and read beginner plus math-focused explanations.
 
-First, run the development server:
+## Algorithms
+
+- Linear Regression
+- Logistic Regression
+- Decision Tree
+- Support Vector Machine
+- K-Nearest Neighbor
+- K-Means Clustering
+- Recommendation System
+- Deep Learning with TensorFlow.js
+
+## Why It Is Browser-Only
+
+- No login or account system.
+- No backend API and no database.
+- User-entered training data stays in the browser.
+- Optional table drafts are stored only in `localStorage`.
+- The app can deploy on Vercel as a static Next.js export.
+
+## Local Setup
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Quality Checks
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm test
+npm run lint
+npm run build
+npm audit --omit=dev
+```
 
-## Learn More
+The production build writes a static export to `out/`.
 
-To learn more about Next.js, take a look at the following resources:
+## Vercel Deployment
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Push the repository to GitHub.
+2. Import the repository in Vercel.
+3. Keep the default framework preset as Next.js.
+4. Use the default build command:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+npm run build
+```
 
-## Deploy on Vercel
+No environment variables are required.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Project Structure
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `src/lib/algorithms/`: algorithm definitions, sample data, validation, training engines, and tests.
+- `src/components/`: catalog, workspace, charts, math rendering, and component tests.
+- `src/app/`: static App Router pages for the catalog and algorithm workspaces.
+
+## Notes
+
+This app is designed for educational datasets of 5, 10, or 20 rows. It is not a
+production ML training platform for large datasets.
