@@ -4,6 +4,7 @@ export {
   getAlgorithm,
   getAlgorithmSlugs,
 } from "./definitions";
+export { SAMPLE_SIZES } from "./types";
 export type * from "./types";
 export {
   createBlankRows,
