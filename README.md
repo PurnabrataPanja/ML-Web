@@ -1,28 +1,60 @@
 # ML Playground
 
-ML Playground is a free, browser-only learning app for common machine learning
-algorithms. Users choose an algorithm, enter 5, 10, or 20 rows, train the model
-locally, run predictions, and read beginner plus math-focused explanations.
+ML Playground is a free, browser-only machine-learning learning app. Users pick
+an algorithm, edit 5, 10, or 20 sample rows, train locally in the browser, run a
+prediction, and study beginner explanations plus formula-based Learn More
+sections. No login, backend, database, API key, or paid service is required.
 
-## Algorithms
+## Live Workflow
 
-- Linear Regression
-- Logistic Regression
-- Decision Tree
-- Support Vector Machine
-- K-Nearest Neighbor
-- K-Means Clustering
-- Principal Component Analysis (PCA)
-- Recommendation System
-- Deep Learning with TensorFlow.js
+1. Open the algorithm catalog.
+2. Choose one algorithm workspace.
+3. Enter rows manually or leave the table blank to use bundled sample data.
+4. Click `Train model`.
+5. Review the personalized model summary, metrics, and graph/table insight.
+6. Run a prediction from the generated input form.
+7. Open `Learn` for beginner theory and the in-depth mathematical model.
 
-## Why It Is Browser-Only
+## Algorithms And Outputs
 
-- No login or account system.
-- No backend API and no database.
-- User-entered training data stays in the browser.
-- Optional table drafts are stored only in `localStorage`.
-- The app can deploy on Vercel as a static Next.js export.
+| Algorithm | Learning task | Output | Visual insight |
+| --- | --- | --- | --- |
+| Linear Regression | House price regression | Price in lakh INR | Actual vs fitted prices |
+| Logistic Regression | Student pass/fail classification | Class and probability | Per-row positive probability with 50% threshold |
+| Decision Tree | Loan approval classification | Tree leaf class | Actual-vs-predicted confusion matrix |
+| Support Vector Machine | Spam classification | Margin-side class | Signed margin bars with decision boundary |
+| K-Nearest Neighbor | Fruit classification | Neighbor-vote class | KNN vote confusion matrix |
+| K-Means Clustering | Customer segmentation | Closest cluster | Cluster-colored scatter plot |
+| Principal Component Analysis (PCA) | Dimensionality reduction | PC1 and PC2 projection | PCA projection scatter plot |
+| Recommendation System | Rating prediction | Predicted rating | Item cosine-similarity matrix |
+| Deep Learning | Weather play/no-play classification | Neural-network class and probability | Sigmoid output probability with 50% threshold |
+
+## Mathematical Behavior
+
+- Linear Regression fits a multivariate linear equation and reports RMSE and
+  R-squared.
+- Logistic Regression uses scaled features, a sigmoid probability, and a 0.50
+  classification threshold.
+- Decision Tree uses CART-style Gini splitting and exposes prediction quality
+  through a confusion matrix.
+- SVM trains a linear separating boundary and visualizes each row's signed
+  margin.
+- KNN stores scaled examples and predicts by nearest-neighbor voting.
+- K-Means clusters scaled data, reports inertia, and plots assigned groups.
+- PCA standardizes numeric columns, builds a covariance matrix, extracts the top
+  components, and projects rows into PC space.
+- Recommendation uses item-based collaborative filtering with cosine similarity
+  and weighted rating prediction.
+- Deep Learning trains a small TensorFlow.js neural network with one hidden
+  layer and sigmoid output.
+
+## Data And Privacy
+
+- All training and prediction runs happen in the browser.
+- Blank training tables intentionally fall back to bundled sample rows.
+- Optional draft rows are stored only in `localStorage`.
+- No cookies, accounts, uploads, backend API, database, or remote ML service are
+  used.
 
 ## Local Setup
 
@@ -31,39 +63,60 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000). If that port is busy,
+Next.js may offer another localhost port.
 
 ## Quality Checks
 
 ```bash
-npm test
 npm run lint
+npx tsc --noEmit
+npm test
 npm run build
 npm audit --omit=dev
 ```
 
-The production build writes a static export to `out/`.
+The test suite covers validation, fallback sample selection, training and
+prediction adapters, math-output invariants, graph metadata, recommendation
+similarity bounds, and workspace interactions.
+
+## Browser QA Checklist
+
+Before deployment, verify these flows in the browser:
+
+- Catalog shows all 9 algorithms.
+- Each algorithm can train with a blank table and uses sample fallback data.
+- Each algorithm can run prediction after training.
+- Each workspace shows a personalized model summary.
+- Each graph or matrix has a specific title and explains real model insight.
+- `Learn` contains beginner theory and formula-based Learn More content.
+- No raw code, JSON fragments, `undefined`, `NaN`, or `[object Object]` text is
+  visible in the UI.
 
 ## Vercel Deployment
 
 1. Push the repository to GitHub.
 2. Import the repository in Vercel.
-3. Keep the default framework preset as Next.js.
+3. Keep the framework preset as Next.js.
 4. Use the default build command:
 
 ```bash
 npm run build
 ```
 
-No environment variables are required.
+No environment variables are required. The app is suitable for Vercel's free
+static deployment path because it does not depend on a server runtime.
 
 ## Project Structure
 
-- `src/lib/algorithms/`: algorithm definitions, sample data, validation, training engines, and tests.
-- `src/components/`: catalog, workspace, charts, math rendering, and component tests.
 - `src/app/`: static App Router pages for the catalog and algorithm workspaces.
+- `src/components/`: catalog, workspace, charts, math blocks, and component
+  tests.
+- `src/lib/algorithms/`: algorithm registry, sample data, validation, engines,
+  math explanations, and engine tests.
 
-## Notes
+## Scope
 
-This app is designed for educational datasets of 5, 10, or 20 rows. It is not a
-production ML training platform for large datasets.
+This is an educational playground for tiny datasets of 5, 10, or 20 rows. It is
+not intended for production-scale ML training, confidential data processing, or
+large model serving.

@@ -7,6 +7,7 @@ import {
   Legend,
   Line,
   LineChart,
+  ReferenceLine,
   ResponsiveContainer,
   Scatter,
   ScatterChart,
@@ -19,6 +20,15 @@ import type { VisualSpec } from "@/lib/algorithms";
 interface ModelVisualProps {
   visual?: VisualSpec;
 }
+
+const chartColors = [
+  "#0f766e",
+  "#4f46e5",
+  "#db2777",
+  "#d97706",
+  "#0891b2",
+  "#65a30d",
+];
 
 export function ModelVisual({ visual }: ModelVisualProps) {
   if (!visual) {
@@ -98,7 +108,14 @@ export function ModelVisual({ visual }: ModelVisualProps) {
               <YAxis dataKey={visual.yKey} name={visual.yKey} tick={{ fontSize: 12 }} />
               <Tooltip cursor={{ strokeDasharray: "3 3" }} />
               <Legend />
-              <Scatter data={visual.data} fill="#0891b2" name="Rows" />
+              {scatterGroups(visual).map((group, index) => (
+                <Scatter
+                  data={group.data}
+                  fill={chartColors[index % chartColors.length]}
+                  key={group.name}
+                  name={group.name}
+                />
+              ))}
             </ScatterChart>
           ) : (
             <BarChart data={visual.data}>
@@ -106,6 +123,15 @@ export function ModelVisual({ visual }: ModelVisualProps) {
               <XAxis dataKey={visual.xKey} tick={{ fontSize: 12 }} />
               <YAxis tick={{ fontSize: 12 }} />
               <Tooltip />
+              {visual.referenceLine ? (
+                <ReferenceLine
+                  ifOverflow="extendDomain"
+                  label={visual.referenceLine.label}
+                  stroke="#0f172a"
+                  strokeDasharray="4 4"
+                  y={visual.referenceLine.value}
+                />
+              ) : null}
               <Bar dataKey={visual.yKey} fill="#4f46e5" radius={[4, 4, 0, 0]} />
             </BarChart>
           )}
@@ -113,6 +139,16 @@ export function ModelVisual({ visual }: ModelVisualProps) {
       </div>
     </section>
   );
+}
+
+function scatterGroups(visual: Extract<VisualSpec, { type: "scatter" }>) {
+  const groups = new Map<string, Record<string, number | string>[]>();
+  for (const row of visual.data) {
+    const group = String(row[visual.groupKey] ?? "Rows");
+    groups.set(group, [...(groups.get(group) ?? []), row]);
+  }
+
+  return [...groups.entries()].map(([name, data]) => ({ name, data }));
 }
 
 function VisualHeader({ visual }: { visual: VisualSpec }) {

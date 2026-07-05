@@ -73,6 +73,10 @@ export type VisualSpec = VisualMetadata &
       type: "bars";
       xKey: string;
       yKey: string;
+      referenceLine?: {
+        label: string;
+        value: number;
+      };
       data: Record<string, number | string>[];
     }
   | {

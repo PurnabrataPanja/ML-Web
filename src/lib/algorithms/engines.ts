@@ -222,6 +222,7 @@ export async function trainLogisticRegression(
       type: "bars",
       xKey: "row",
       yKey: "probability",
+      referenceLine: { label: "Decision threshold", value: 50 },
       data: probabilities.map((probability, index) => ({
         row: `Row ${index + 1}`,
         probability: round(probability * 100, 1),
@@ -305,10 +306,11 @@ export async function trainDecisionTree(
       { label: "Max depth", value: "4" },
       { label: "Rows trained", value: String(rows.length) },
     ],
-    visual: classCountVisual(
+    visual: confusionMatrixVisual(
       labels,
-      "Loan decision mix",
-      "Bars count how many training rows fall into each approval class before the tree asks its split questions.",
+      predicted,
+      "Tree prediction matrix",
+      "Rows compare actual approval labels against the tree's predicted leaf labels.",
     ),
   };
 }
@@ -391,6 +393,7 @@ export async function trainSvm(
       type: "bars",
       xKey: "row",
       yKey: "margin",
+      referenceLine: { label: "Decision boundary", value: 0 },
       data: margins.map((margin, index) => ({
         row: `Row ${index + 1}`,
         margin: round(margin, 2),
@@ -468,10 +471,11 @@ export async function trainKnn(
       { label: "Neighbors", value: String(k) },
       { label: "Rows stored", value: String(rows.length) },
     ],
-    visual: classCountVisual(
+    visual: confusionMatrixVisual(
       labels,
-      "Fruit examples by class",
-      "Bars count the stored examples that KNN can choose from when it votes for a new fruit.",
+      predicted,
+      "KNN vote matrix",
+      "Rows compare the stored fruit labels against KNN's nearest-neighbor vote on the same training points.",
     ),
   };
 }
@@ -661,10 +665,11 @@ export async function trainPca(
       type: "scatter",
       xKey: "PC 1",
       yKey: "PC 2",
-      groupKey: "row",
+      groupKey: "projection",
       data: projected.map(([pc1, pc2], index) => ({
         "PC 1": round(pc1, 2),
         "PC 2": round(pc2, 2),
+        projection: "Projected rows",
         row: `Row ${index + 1}`,
       })),
     },
@@ -911,6 +916,7 @@ export async function trainDeepLearning(
       type: "bars",
       xKey: "row",
       yKey: "probability",
+      referenceLine: { label: "Decision threshold", value: 50 },
       data: probabilities.map((probability, index) => ({
         row: `Row ${index + 1}`,
         probability: round(probability * 100, 1),
@@ -947,23 +953,34 @@ export async function predictDeepLearning(
   };
 }
 
-function classCountVisual(
-  labels: string[],
+function confusionMatrixVisual(
+  actual: string[],
+  predicted: string[],
   title: string,
   description: string,
 ) {
-  const counts = new Map<string, number>();
-  for (const label of labels) {
-    counts.set(label, (counts.get(label) ?? 0) + 1);
+  const labels = [...new Set([...actual, ...predicted])];
+  const rows = labels.map((actualLabel) => {
+    const row: Record<string, number | string> = { actual: actualLabel };
+    for (const predictedLabel of labels) {
+      row[predictedLabel] = actual.filter(
+        (label, index) =>
+          label === actualLabel && predicted[index] === predictedLabel,
+      ).length;
+    }
+    return row;
+  });
+
+  if (labels.length === 0) {
+    rows.push({ actual: "No labels" });
   }
 
   return {
     title,
     description,
-    type: "bars" as const,
-    xKey: "label",
-    yKey: "count",
-    data: [...counts.entries()].map(([label, count]) => ({ label, count })),
+    type: "matrix" as const,
+    columns: ["actual", ...labels],
+    rows,
   };
 }
 
