@@ -239,8 +239,10 @@ export async function trainDecisionTree(
     minNumSamples: 1,
     maxDepth: 4,
   });
-  model.train(x, labels);
-  const predicted = model.predict(x).map(String);
+  const labelValues = [...new Set(labels)];
+  const numericLabels = labels.map((label) => labelValues.indexOf(label));
+  model.train(x, numericLabels);
+  const predicted = model.predict(x).map((index) => labelValues[Number(index)]);
 
   return {
     algorithmSlug: definition.slug,
@@ -248,7 +250,7 @@ export async function trainDecisionTree(
     rowCount: rows.length,
     model: {
       kind: definition.slug,
-      payload: { model, features, target },
+      payload: { model, features, target, labelValues },
       metadata: { tree: model.toJSON() },
     },
     summary: "Built a small CART decision tree that asks feature questions until it reaches a class.",
@@ -273,9 +275,11 @@ export async function predictDecisionTree(
   const payload = trainedModel.payload as {
     model: DecisionTreeClassifier;
     features: TrainingField[];
+    labelValues: string[];
   };
   const point = matrixFromRows([input], payload.features)[0];
-  const predicted = String(payload.model.predict([point])[0]);
+  const predictedIndex = Number(payload.model.predict([point])[0]);
+  const predicted = payload.labelValues[predictedIndex] ?? String(predictedIndex);
 
   return {
     title: "Tree leaf prediction",
