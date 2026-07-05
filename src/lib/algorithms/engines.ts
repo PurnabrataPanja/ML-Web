@@ -73,6 +73,8 @@ export async function trainLinearRegression(
   const actual = y.map(([value]) => value);
   const predicted = x.map((row) => model.predict(row)[0]);
   const weights = model.weights.map(([value]) => value);
+  const rmseValue = rmse(actual, predicted);
+  const rSquaredValue = rSquared(actual, predicted);
 
   return {
     algorithmSlug: definition.slug,
@@ -84,12 +86,24 @@ export async function trainLinearRegression(
       metadata: { features: features.map((field) => field.label) },
     },
     summary: `Fitted a straight-line relationship from ${features.length} input features to ${target.label}.`,
+    modelSummary: {
+      title: "Price relationship fitted",
+      description: `This ${source} dataset produced a straight-line price model using ${features.map((field) => field.label).join(", ")}.`,
+      insights: [
+        `${formatNumber(rSquaredValue * 100, 1)}% of the training price variation is explained by the fitted line.`,
+        `Average row-level error is about ${formatNumber(rmseValue, 2)} lakh INR.`,
+        "The chart lets you compare actual prices against the model's fitted price row by row.",
+      ],
+    },
     metrics: [
-      { label: "RMSE", value: formatNumber(rmse(actual, predicted), 2), tone: "good" },
-      { label: "R squared", value: formatNumber(rSquared(actual, predicted), 3) },
+      { label: "RMSE", value: formatNumber(rmseValue, 2), tone: "good" },
+      { label: "R squared", value: formatNumber(rSquaredValue, 3) },
       { label: "Rows trained", value: String(rows.length) },
     ],
     visual: {
+      title: "Actual vs fitted home prices",
+      description:
+        "Each row shows the known price beside the price predicted by the learned linear equation.",
       type: "regression",
       xKey: "row",
       actualKey: "actual",
@@ -171,6 +185,7 @@ export async function trainLogisticRegression(
   const predicted = probabilities.map((probability) =>
     probability >= 0.5 ? labels.positive : labels.negative,
   );
+  const accuracyValue = accuracy(labels.actual, predicted);
 
   return {
     algorithmSlug: definition.slug,
@@ -182,16 +197,28 @@ export async function trainLogisticRegression(
       metadata: { positiveClass: labels.positive },
     },
     summary: `Learned a probability curve for the ${labels.positive} class using gradient descent.`,
+    modelSummary: {
+      title: `${labels.positive} probability model`,
+      description: `This ${source} student dataset learned how study habits move the probability toward ${labels.positive} or ${labels.negative}.`,
+      insights: [
+        `${formatNumber(accuracyValue * 100, 1)}% of the training rows are classified correctly at the 0.50 threshold.`,
+        `The output is a probability for ${labels.positive}, not just a hard label.`,
+        "The graph shows which rows sit close to or far from the decision threshold.",
+      ],
+    },
     metrics: [
       {
         label: "Training accuracy",
-        value: `${formatNumber(accuracy(labels.actual, predicted) * 100, 1)}%`,
+        value: `${formatNumber(accuracyValue * 100, 1)}%`,
         tone: "good",
       },
       { label: "Decision threshold", value: "0.50" },
       { label: "Rows trained", value: String(rows.length) },
     ],
     visual: {
+      title: `${labels.positive} probability by row`,
+      description:
+        "Bars above 50% are classified as the positive class; lower bars remain the negative class.",
       type: "bars",
       xKey: "row",
       yKey: "probability",
@@ -248,6 +275,7 @@ export async function trainDecisionTree(
   const numericLabels = labels.map((label) => labelValues.indexOf(label));
   model.train(x, numericLabels);
   const predicted = model.predict(x).map((index) => labelValues[Number(index)]);
+  const accuracyValue = accuracy(labels, predicted);
 
   return {
     algorithmSlug: definition.slug,
@@ -259,16 +287,29 @@ export async function trainDecisionTree(
       metadata: { tree: model.toJSON() },
     },
     summary: "Built a small CART decision tree that asks feature questions until it reaches a class.",
+    modelSummary: {
+      title: "Loan rules learned",
+      description: `This ${source} loan dataset became a compact tree with split questions over ${features.map((field) => field.label).join(", ")}.`,
+      insights: [
+        `${formatNumber(accuracyValue * 100, 1)}% of training decisions match the learned tree leaves.`,
+        `The tree can predict ${labelValues.join(" or ")} outcomes.`,
+        "The class chart shows whether the training table is balanced or leaning toward one decision.",
+      ],
+    },
     metrics: [
       {
         label: "Training accuracy",
-        value: `${formatNumber(accuracy(labels, predicted) * 100, 1)}%`,
+        value: `${formatNumber(accuracyValue * 100, 1)}%`,
         tone: "good",
       },
       { label: "Max depth", value: "4" },
       { label: "Rows trained", value: String(rows.length) },
     ],
-    visual: classCountVisual(labels),
+    visual: classCountVisual(
+      labels,
+      "Loan decision mix",
+      "Bars count how many training rows fall into each approval class before the tree asks its split questions.",
+    ),
   };
 }
 
@@ -311,6 +352,9 @@ export async function trainSvm(
     .predict(x)
     .map((value) => (value === 1 ? labelInfo.positive : labelInfo.negative));
   const margins = model.margin(x);
+  const accuracyValue = accuracy(labelInfo.actual, predicted);
+  const averageMargin =
+    margins.reduce((a, b) => a + Math.abs(b), 0) / margins.length;
 
   return {
     algorithmSlug: definition.slug,
@@ -322,16 +366,28 @@ export async function trainSvm(
       metadata: { kernel: "linear" },
     },
     summary: "Found a linear boundary that separates the two classes with the widest margin it can.",
+    modelSummary: {
+      title: "Spam boundary fitted",
+      description: `This ${source} message dataset learned a linear margin between ${labelInfo.positive} and ${labelInfo.negative} examples.`,
+      insights: [
+        `${formatNumber(accuracyValue * 100, 1)}% of training messages land on the expected side of the boundary.`,
+        `Average absolute margin is ${formatNumber(averageMargin, 2)} after feature scaling.`,
+        "Rows with small bars are closest to the separating boundary and are the most informative.",
+      ],
+    },
     metrics: [
       {
         label: "Training accuracy",
-        value: `${formatNumber(accuracy(labelInfo.actual, predicted) * 100, 1)}%`,
+        value: `${formatNumber(accuracyValue * 100, 1)}%`,
         tone: "good",
       },
       { label: "Kernel", value: "Linear" },
-      { label: "Avg margin", value: formatNumber(margins.reduce((a, b) => a + Math.abs(b), 0) / margins.length, 2) },
+      { label: "Avg margin", value: formatNumber(averageMargin, 2) },
     ],
     visual: {
+      title: "Margin strength by message",
+      description:
+        "Positive and negative bars show which side of the SVM boundary each row sits on.",
       type: "bars",
       xKey: "row",
       yKey: "margin",
@@ -381,6 +437,8 @@ export async function trainKnn(
   const k = Math.min(3, rows.length);
   const model = new KNN(x, labels, { k });
   const predicted = model.predict(x).map(String);
+  const accuracyValue = accuracy(labels, predicted);
+  const labelValues = [...new Set(labels)];
 
   return {
     algorithmSlug: definition.slug,
@@ -392,16 +450,29 @@ export async function trainKnn(
       metadata: { k },
     },
     summary: `Stored all rows and will vote from the ${k} nearest neighbors for every prediction.`,
+    modelSummary: {
+      title: "Neighbor memory ready",
+      description: `This ${source} fruit dataset stores scaled examples and uses the ${k} nearest rows for every vote.`,
+      insights: [
+        `${formatNumber(accuracyValue * 100, 1)}% of training rows are recovered by their neighbors.`,
+        `The model currently knows ${labelValues.join(", ")} classes.`,
+        "The chart shows whether any fruit class has too few examples for reliable voting.",
+      ],
+    },
     metrics: [
       {
         label: "Training accuracy",
-        value: `${formatNumber(accuracy(labels, predicted) * 100, 1)}%`,
+        value: `${formatNumber(accuracyValue * 100, 1)}%`,
         tone: "good",
       },
       { label: "Neighbors", value: String(k) },
       { label: "Rows stored", value: String(rows.length) },
     ],
-    visual: classCountVisual(labels),
+    visual: classCountVisual(
+      labels,
+      "Fruit examples by class",
+      "Bars count the stored examples that KNN can choose from when it votes for a new fruit.",
+    ),
   };
 }
 
@@ -453,6 +524,10 @@ export async function trainKMeans(
     const centroid = result.centroids[result.clusters[index]];
     return sum + euclideanDistance(row, centroid) ** 2;
   }, 0);
+  const clusterSizes = result.centroids.map(
+    (_, clusterIndex) =>
+      result.clusters.filter((cluster) => cluster === clusterIndex).length,
+  );
 
   return {
     algorithmSlug: definition.slug,
@@ -464,12 +539,24 @@ export async function trainKMeans(
       metadata: { clusterCount },
     },
     summary: `Grouped the rows into ${clusterCount} clusters by repeatedly moving centroids.`,
+    modelSummary: {
+      title: "Customer segments formed",
+      description: `This ${source} customer dataset was organized into ${clusterCount} behavior groups using scaled ${features.map((field) => field.label).join(", ")} values.`,
+      insights: [
+        `Cluster sizes are ${clusterSizes.map((size, index) => `C${index + 1}: ${size}`).join(", ")}.`,
+        `Inertia is ${formatNumber(inertia, 2)}; lower values mean tighter groups for this dataset.`,
+        "The scatter plot uses the first two features so you can see how rows separate visually.",
+      ],
+    },
     metrics: [
       { label: "Clusters", value: String(clusterCount), tone: "good" },
       { label: "Iterations", value: String(result.iterations) },
       { label: "Inertia", value: formatNumber(inertia, 2) },
     ],
     visual: {
+      title: "Customer clusters on spending behavior",
+      description:
+        "Each point is a training row colored by its nearest centroid assignment.",
       type: "scatter",
       xKey: features[0].label,
       yKey: features[1].label,
@@ -546,6 +633,15 @@ export async function trainPca(
     },
     summary:
       "Centered and scaled the rows, then found the two strongest directions of variation.",
+    modelSummary: {
+      title: "Principal directions found",
+      description: `This ${source} wellness dataset was compressed from ${features.length} numeric columns into PC1 and PC2.`,
+      insights: [
+        `PC1 captures ${formatNumber(explainedVariance[0] * 100, 1)}% of the scaled variation.`,
+        `Together PC1 and PC2 capture ${formatNumber((explainedVariance[0] + explainedVariance[1]) * 100, 1)}%.`,
+        "The scatter plot shows the transformed rows after PCA rotates the feature space.",
+      ],
+    },
     metrics: [
       {
         label: "PC1 variance",
@@ -559,6 +655,9 @@ export async function trainPca(
       { label: "Rows projected", value: String(rows.length) },
     ],
     visual: {
+      title: "Rows projected into PCA space",
+      description:
+        "The scatter plot shows each training row after projection onto the first two principal components.",
       type: "scatter",
       xKey: "PC 1",
       yKey: "PC 2",
@@ -636,6 +735,7 @@ export async function trainRecommendation(
     }
     return row;
   });
+  const strongestPair = strongestItemSimilarity(items, itemVectors);
 
   return {
     algorithmSlug: definition.slug,
@@ -647,12 +747,26 @@ export async function trainRecommendation(
       metadata: { users: users.length, items: items.length },
     },
     summary: "Built an item-similarity recommender from user rating patterns.",
+    modelSummary: {
+      title: "Item similarity map built",
+      description: `This ${source} ratings table connected ${users.length} users and ${items.length} items through cosine similarity.`,
+      insights: [
+        `${rows.length} ratings are available for weighted recommendation scores.`,
+        strongestPair
+          ? `${strongestPair.a} and ${strongestPair.b} are the closest item pair in this tiny dataset.`
+          : "More overlapping ratings will make item similarity more informative.",
+        "The matrix shows which items have similar rating patterns across users.",
+      ],
+    },
     metrics: [
       { label: "Users", value: String(users.length), tone: "good" },
       { label: "Items", value: String(items.length) },
       { label: "Ratings", value: String(rows.length) },
     ],
     visual: {
+      title: "Item similarity matrix",
+      description:
+        "Cells closer to 1 mean two items are rated similarly by the same users.",
       type: "matrix",
       columns: ["item", ...items.slice(0, 4)],
       rows: similarityRows,
@@ -760,6 +874,7 @@ export async function trainDeepLearning(
   const predicted = probabilities.map((probability) =>
     probability >= 0.5 ? labelInfo.positive : labelInfo.negative,
   );
+  const accuracyValue = accuracy(labelInfo.actual, predicted);
 
   return {
     algorithmSlug: definition.slug,
@@ -771,16 +886,28 @@ export async function trainDeepLearning(
       metadata: { layers: 2 },
     },
     summary: "Trained a tiny neural network with one hidden layer using TensorFlow.js.",
+    modelSummary: {
+      title: "Neural network trained",
+      description: `This ${source} weather dataset trained a two-layer TensorFlow.js classifier for ${labelInfo.positive} vs ${labelInfo.negative}.`,
+      insights: [
+        `${formatNumber(accuracyValue * 100, 1)}% of training rows match the network's output threshold.`,
+        "The hidden layer has 6 units, so it can combine weather features non-linearly.",
+        "The graph shows the output probability from the final sigmoid neuron for every row.",
+      ],
+    },
     metrics: [
       {
         label: "Training accuracy",
-        value: `${formatNumber(accuracy(labelInfo.actual, predicted) * 100, 1)}%`,
+        value: `${formatNumber(accuracyValue * 100, 1)}%`,
         tone: "good",
       },
       { label: "Hidden units", value: "6" },
       { label: "Epochs", value: "120" },
     ],
     visual: {
+      title: `${labelInfo.positive} probability from the neural net`,
+      description:
+        "Each bar is the final sigmoid output after the hidden layer transforms the input features.",
       type: "bars",
       xKey: "row",
       yKey: "probability",
@@ -820,13 +947,19 @@ export async function predictDeepLearning(
   };
 }
 
-function classCountVisual(labels: string[]) {
+function classCountVisual(
+  labels: string[],
+  title: string,
+  description: string,
+) {
   const counts = new Map<string, number>();
   for (const label of labels) {
     counts.set(label, (counts.get(label) ?? 0) + 1);
   }
 
   return {
+    title,
+    description,
     type: "bars" as const,
     xKey: "label",
     yKey: "count",
@@ -840,6 +973,31 @@ function cosine(a: number[], b: number[]): number {
   const bMagnitude = Math.sqrt(b.reduce((sum, value) => sum + value ** 2, 0));
   if (aMagnitude === 0 || bMagnitude === 0) return 0;
   return dot / (aMagnitude * bMagnitude);
+}
+
+function strongestItemSimilarity(
+  items: string[],
+  itemVectors: Map<string, number[]>,
+): { a: string; b: string; similarity: number } | undefined {
+  let strongest:
+    | { a: string; b: string; similarity: number }
+    | undefined;
+
+  for (let index = 0; index < items.length; index += 1) {
+    for (let otherIndex = index + 1; otherIndex < items.length; otherIndex += 1) {
+      const a = items[index];
+      const b = items[otherIndex];
+      const similarity = cosine(
+        itemVectors.get(a) ?? [],
+        itemVectors.get(b) ?? [],
+      );
+      if (!strongest || similarity > strongest.similarity) {
+        strongest = { a, b, similarity };
+      }
+    }
+  }
+
+  return strongest;
 }
 
 function averageRating(

@@ -55,8 +55,14 @@ export interface Metric {
   tone?: "neutral" | "good" | "warning";
 }
 
-export type VisualSpec =
-  | {
+interface VisualMetadata {
+  title: string;
+  description: string;
+}
+
+export type VisualSpec = VisualMetadata &
+  (
+    | {
       type: "regression";
       xKey: string;
       actualKey: string;
@@ -80,7 +86,8 @@ export type VisualSpec =
       type: "matrix";
       columns: string[];
       rows: Record<string, number | string>[];
-    };
+    }
+  );
 
 export interface TrainedModel {
   kind: AlgorithmSlug;
@@ -94,6 +101,11 @@ export interface TrainResult {
   source: "user" | "sample";
   rowCount: number;
   summary: string;
+  modelSummary: {
+    title: string;
+    description: string;
+    insights: string[];
+  };
   metrics: Metric[];
   visual?: VisualSpec;
 }

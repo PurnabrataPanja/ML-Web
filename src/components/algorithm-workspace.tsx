@@ -305,44 +305,83 @@ export function AlgorithmWorkspace({ slug }: AlgorithmWorkspaceProps) {
         </div>
 
         <aside className="space-y-6">
-          <div className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center gap-3">
-              <div className="rounded-md bg-zinc-950 p-2 text-white">
-                <Brain aria-hidden="true" className="h-5 w-5" />
-              </div>
-              <div>
-                <h2 className="font-semibold">Model summary</h2>
-                <p className="text-sm text-zinc-500">
-                  {trainResult
-                    ? `${trainResult.rowCount} ${trainResult.source} rows`
-                    : "No trained model yet"}
-                </p>
-              </div>
-            </div>
-            {trainResult ? (
-              <div className="mt-5 grid gap-3">
-                {trainResult.metrics.map((metric) => (
-                  <div
-                    className="flex items-center justify-between rounded-md bg-zinc-50 px-3 py-2"
-                    key={metric.label}
-                  >
-                    <span className="text-sm text-zinc-600">{metric.label}</span>
-                    <strong className="text-sm">{metric.value}</strong>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="mt-5 text-sm leading-6 text-zinc-600">
-                Blank training tables use the sample rows for this model.
-              </p>
-            )}
-          </div>
-
+          <ModelSummaryCard definition={definition} trainResult={trainResult} />
           <ModelVisual visual={trainResult?.visual} />
         </aside>
       </section>
     </main>
   );
+}
+
+function ModelSummaryCard({
+  definition,
+  trainResult,
+}: {
+  definition: AlgorithmDefinition;
+  trainResult?: TrainResult;
+}) {
+  const subtitle = trainResult
+    ? `${trainResult.rowCount} ${trainResult.source} rows`
+    : `${taskTypeLabels[definition.taskType]} model`;
+
+  return (
+    <section className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
+      <div className="flex items-center gap-3">
+        <div className="rounded-md bg-zinc-950 p-2 text-white">
+          <Brain aria-hidden="true" className="h-5 w-5" />
+        </div>
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-teal-700">
+            Model summary
+          </p>
+          <h2 className="mt-1 font-semibold">
+            {trainResult?.modelSummary.title ?? `${definition.shortName} model`}
+          </h2>
+          <p className="text-sm text-zinc-500">{subtitle}</p>
+        </div>
+      </div>
+
+      <p className="mt-5 text-sm leading-6 text-zinc-600">
+        {trainResult?.modelSummary.description ??
+          `${definition.name} will train locally on your editable rows. Blank tables use this algorithm's bundled sample data.`}
+      </p>
+
+      {trainResult ? (
+        <>
+          <div className="mt-5 grid gap-3">
+            {trainResult.metrics.map((metric) => (
+              <div
+                className="flex items-center justify-between rounded-md bg-zinc-50 px-3 py-2"
+                key={metric.label}
+              >
+                <span className="text-sm text-zinc-600">{metric.label}</span>
+                <strong className={`text-sm ${metricToneClass(metric.tone)}`}>
+                  {metric.value}
+                </strong>
+              </div>
+            ))}
+          </div>
+          <ul className="mt-5 grid gap-2 text-sm leading-6 text-zinc-700">
+            {trainResult.modelSummary.insights.map((insight) => (
+              <li className="rounded-md border border-zinc-100 bg-white px-3 py-2" key={insight}>
+                {insight}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <div className="mt-5 rounded-md bg-zinc-50 px-3 py-2 text-sm leading-6 text-zinc-600">
+          Train with your data or leave the table blank to use sample rows.
+        </div>
+      )}
+    </section>
+  );
+}
+
+function metricToneClass(tone?: TrainResult["metrics"][number]["tone"]): string {
+  if (tone === "good") return "text-teal-700";
+  if (tone === "warning") return "text-amber-700";
+  return "text-zinc-950";
 }
 
 interface TrainPanelProps {
