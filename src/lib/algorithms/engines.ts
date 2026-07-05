@@ -8,6 +8,7 @@ import {
   euclideanDistance,
   featureFields,
   fitScaler,
+  formatIndianCurrencyLakh,
   formatNumber,
   matrixFromRows,
   rSquared,
@@ -114,10 +115,14 @@ export async function predictLinearRegression(
   };
   const point = matrixFromRows([input], payload.features)[0];
   const prediction = payload.model.predict(point)[0];
+  const formattedPrediction =
+    payload.target.unit === "lakh INR"
+      ? formatIndianCurrencyLakh(prediction)
+      : `${formatNumber(prediction, 2)}${payload.target.unit ? ` ${payload.target.unit}` : ""}`;
 
   return {
     title: `${payload.target.label} prediction`,
-    value: `${formatNumber(prediction, 2)}${payload.target.unit ? ` ${payload.target.unit}` : ""}`,
+    value: formattedPrediction,
     details: featureFields(definition.fields).map(
       (field) => `${field.label}: ${input[field.key]}${field.unit ? ` ${field.unit}` : ""}`,
     ),

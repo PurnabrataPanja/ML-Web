@@ -32,7 +32,7 @@ import {
 import { MathBlock } from "./math-block";
 import { ModelVisual } from "./model-visual";
 
-type TabKey = "train" | "predict" | "learn" | "math";
+type TabKey = "train" | "predict" | "learn";
 
 interface AlgorithmWorkspaceProps {
   slug: AlgorithmSlug;
@@ -42,7 +42,6 @@ const tabs: Array<{ key: TabKey; label: string; icon: typeof Play }> = [
   { key: "train", label: "Train", icon: Database },
   { key: "predict", label: "Predict", icon: Play },
   { key: "learn", label: "Learn", icon: BookOpen },
-  { key: "math", label: "Learn More", icon: Calculator },
 ];
 
 export function AlgorithmWorkspace({ slug }: AlgorithmWorkspaceProps) {
@@ -289,10 +288,11 @@ export function AlgorithmWorkspace({ slug }: AlgorithmWorkspaceProps) {
           ) : null}
 
           {activeTab === "learn" ? (
-            <LearningPanel sections={learningSections} />
+            <LearningPanel
+              mathSections={mathSections}
+              sections={learningSections}
+            />
           ) : null}
-
-          {activeTab === "math" ? <MathPanel sections={mathSections} /> : null}
         </div>
 
         <aside className="space-y-6">
@@ -518,9 +518,28 @@ function PredictPanel({
   );
 }
 
-function LearningPanel({ sections }: { sections: ReturnType<AlgorithmDefinition["explain"]> }) {
+function LearningPanel({
+  sections,
+  mathSections,
+}: {
+  sections: ReturnType<AlgorithmDefinition["explain"]>;
+  mathSections: ReturnType<AlgorithmDefinition["explainMath"]>;
+}) {
   return (
     <div className="grid gap-4">
+      <section className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
+        <div className="flex items-center gap-3">
+          <div className="rounded-md bg-teal-700 p-2 text-white">
+            <BookOpen aria-hidden="true" className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="text-xl font-semibold">Beginner explanation</h2>
+            <p className="text-sm text-zinc-500">
+              Plain-language walkthrough using the active dataset.
+            </p>
+          </div>
+        </div>
+      </section>
       {sections.map((section) => (
         <section
           className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm"
@@ -539,6 +558,20 @@ function LearningPanel({ sections }: { sections: ReturnType<AlgorithmDefinition[
           ) : null}
         </section>
       ))}
+      <section className="rounded-lg border border-zinc-200 bg-zinc-950 p-5 text-white shadow-sm">
+        <div className="flex items-center gap-3">
+          <div className="rounded-md bg-white/10 p-2 text-white">
+            <Calculator aria-hidden="true" className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="text-xl font-semibold">Learn more: mathematical model</h2>
+            <p className="text-sm text-zinc-300">
+              Formulas and active-row substitutions are shown below.
+            </p>
+          </div>
+        </div>
+      </section>
+      <MathPanel sections={mathSections} />
     </div>
   );
 }

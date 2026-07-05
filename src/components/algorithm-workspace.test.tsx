@@ -14,14 +14,20 @@ describe("algorithm catalog", () => {
 });
 
 describe("algorithm workspace", () => {
-  it("opens the math deep-dive tab", async () => {
+  it("shows math deep-dive inside the Learn tab", async () => {
     const user = userEvent.setup();
     render(<AlgorithmWorkspace slug="linear-regression" />);
 
-    await user.click(screen.getByRole("button", { name: /learn more/i }));
+    expect(
+      screen.queryByRole("button", { name: /learn more/i }),
+    ).not.toBeInTheDocument();
 
+    await user.click(screen.getByRole("button", { name: /learn/i }));
+
+    expect(screen.getByText(/learn more: mathematical model/i)).toBeInTheDocument();
     expect(screen.getByText(/hypothesis and loss/i)).toBeInTheDocument();
     expect(screen.getAllByText(/mean squared error/i).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/"squareFeet"/i)).not.toBeInTheDocument();
   });
 
   it("trains with sample fallback when the table is blank", async () => {

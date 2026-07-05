@@ -36,36 +36,67 @@ const accentMap = {
 
 export function AlgorithmCatalog() {
   return (
-    <main className="min-h-screen bg-[linear-gradient(180deg,#f8fafc_0%,#eef6f5_52%,#f7f8fb_100%)] text-zinc-950">
-      <section className="mx-auto grid w-full max-w-7xl gap-10 px-6 py-10 lg:grid-cols-[0.82fr_1.18fr] lg:py-16">
-        <div className="flex flex-col justify-center">
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-teal-700">
-            ML Playground
+    <main className="min-h-screen bg-[#f6f8fb] text-zinc-950">
+      <header className="border-b border-zinc-200 bg-white">
+        <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-6 py-4">
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-teal-700">
+              ML Playground
+            </p>
+            <p className="mt-1 text-sm text-zinc-500">
+              Browser-only algorithm workspaces
+            </p>
+          </div>
+          <span className="rounded-md border border-teal-200 bg-teal-50 px-3 py-2 text-sm font-semibold text-teal-800">
+            No login required
+          </span>
+        </div>
+      </header>
+
+      <section className="mx-auto grid w-full max-w-7xl gap-6 px-6 py-6 lg:grid-cols-[320px_minmax(0,1fr)]">
+        <aside className="self-start rounded-lg border border-zinc-200 bg-white p-5 shadow-sm lg:sticky lg:top-6">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
+            Learning dashboard
           </p>
-          <h1 className="mt-4 max-w-3xl text-4xl font-semibold tracking-tight sm:text-6xl">
+          <h1 className="mt-3 text-3xl font-semibold tracking-tight">
             Learn algorithms by training them yourself.
           </h1>
-          <p className="mt-5 max-w-2xl text-lg leading-8 text-zinc-600">
-            Pick a model, enter 5, 10, or 20 rows, train in the browser, run a
-            prediction, then open the beginner explanation or the math deep dive.
+          <p className="mt-4 text-base leading-7 text-zinc-600">
+            Choose a model, edit a tiny dataset, train locally, predict, and
+            study the math in the same workspace.
           </p>
-          <div className="mt-8 grid max-w-xl grid-cols-3 gap-3 text-sm">
-            <div className="rounded-md border border-zinc-200 bg-white p-4 shadow-sm">
-              <strong className="block text-2xl">8</strong>
+          <div className="mt-5 grid gap-2 text-sm">
+            <div className="flex items-center justify-between rounded-md bg-zinc-50 px-3 py-2">
               <span className="text-zinc-600">Algorithms</span>
+              <strong>8</strong>
             </div>
-            <div className="rounded-md border border-zinc-200 bg-white p-4 shadow-sm">
-              <strong className="block text-2xl">0</strong>
-              <span className="text-zinc-600">Logins</span>
+            <div className="flex items-center justify-between rounded-md bg-zinc-50 px-3 py-2">
+              <span className="text-zinc-600">Sample sizes</span>
+              <strong>5 / 10 / 20</strong>
             </div>
-            <div className="rounded-md border border-zinc-200 bg-white p-4 shadow-sm">
-              <strong className="block text-2xl">100%</strong>
-              <span className="text-zinc-600">Browser</span>
+            <div className="flex items-center justify-between rounded-md bg-zinc-50 px-3 py-2">
+              <span className="text-zinc-600">Data storage</span>
+              <strong>Local only</strong>
             </div>
           </div>
-        </div>
+        </aside>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-2xl font-semibold tracking-tight">
+                Algorithm catalog
+              </h2>
+              <p className="mt-1 text-sm text-zinc-600">
+                Pick one workspace and start training.
+              </p>
+            </div>
+            <span className="rounded-md bg-zinc-900 px-3 py-2 text-sm font-semibold text-white">
+              Static Vercel ready
+            </span>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {algorithmCatalog.map((algorithm) => {
             const Icon = iconMap[algorithm.slug];
             const accent =
@@ -96,6 +127,7 @@ export function AlgorithmCatalog() {
               </Link>
             );
           })}
+          </div>
         </div>
       </section>
     </main>

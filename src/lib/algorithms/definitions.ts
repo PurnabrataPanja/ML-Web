@@ -21,6 +21,7 @@ import type {
   AlgorithmSlug,
   DataRow,
   ExplanationContext,
+  FormulaLine,
   LearningSection,
   MathLearningSection,
   PredictionResult,
@@ -28,6 +29,7 @@ import type {
   TrainedModel,
   TrainingField,
 } from "./types";
+import { formatNumber } from "./helpers";
 
 type AlgorithmCore = Omit<
   AlgorithmDefinition,
@@ -96,10 +98,10 @@ const linearFields: TrainingField[] = [
     label: "Price",
     type: "number",
     role: "target",
-    description: "Sale price in thousands.",
+    description: "Sale price in lakh rupees.",
+    unit: "lakh INR",
     min: 20,
     max: 2000,
-    unit: "k USD",
   },
 ];
 
@@ -158,10 +160,10 @@ const treeFields: TrainingField[] = [
     label: "Income",
     type: "number",
     role: "feature",
-    description: "Annual income in thousands.",
+    description: "Annual income in lakh rupees.",
     min: 5,
     max: 500,
-    unit: "k USD",
+    unit: "lakh INR",
   },
   {
     key: "debtRatio",
@@ -275,10 +277,10 @@ const kmeansFields: TrainingField[] = [
     label: "Annual spend",
     type: "number",
     role: "feature",
-    description: "Annual spend in thousands.",
+    description: "Annual spend in lakh rupees.",
     min: 0,
     max: 300,
-    unit: "k USD",
+    unit: "lakh INR",
   },
   {
     key: "visitsPerMonth",
@@ -792,12 +794,15 @@ function mathSections(
   context: ExplanationContext,
 ): MathLearningSection[] {
   const sourceLabel =
-    context.source === "user" ? "your active dataset" : "the sample fallback dataset";
-  const firstRow = context.rows[0];
+    context.source === "user" ? "your entered dataset" : "the sample fallback dataset";
+  const firstRow = context.rows[0] ?? {};
+  const features = core.fields.filter((field) => field.role === "feature");
+  const target = core.fields.find((field) => field.role === "target");
 
   const shared: MathLearningSection = {
     title: "Dataset used in this explanation",
-    body: `The formulas below are connected to ${sourceLabel}. First row snapshot: ${JSON.stringify(firstRow)}.`,
+    body: `The formulas below are connected to ${context.rows.length} rows from ${sourceLabel}. The first active row is shown as readable values, not raw code.`,
+    bullets: rowBullets(core.fields, firstRow),
   };
 
   const bySlug: Record<AlgorithmSlug, MathLearningSection[]> = {
@@ -808,6 +813,11 @@ function mathSections(
         body: "Linear regression predicts a numeric value with a weighted sum, then minimizes mean squared error.",
         formulas: [
           { label: "Hypothesis", latex: "\\hat{y}=w_1x_1+w_2x_2+\\cdots+w_nx_n+b" },
+          {
+            label: "Active row substitution",
+            latex: `\\hat{y}=w_1(${latexValue(firstRow.squareFeet)})+w_2(${latexValue(firstRow.bedrooms)})+w_3(${latexValue(firstRow.ageYears)})+b`,
+          },
+          ...linearLearnedFormula(context, features, target),
           { label: "Mean squared error", latex: "MSE=\\frac{1}{m}\\sum_{i=1}^{m}(y_i-\\hat{y}_i)^2" },
           { label: "Gradient step", latex: "w_j := w_j-\\alpha\\frac{\\partial MSE}{\\partial w_j}" },
         ],
@@ -820,6 +830,11 @@ function mathSections(
         body: "Logistic regression turns a linear score into a probability, then optimizes cross-entropy.",
         formulas: [
           { label: "Score", latex: "z=w\\cdot x+b" },
+          {
+            label: "Active row score",
+            latex: `z=w_1(${latexValue(firstRow.studyHours)})+w_2(${latexValue(firstRow.attendance)})+w_3(${latexValue(firstRow.assignmentScore)})+b`,
+          },
+          ...logisticLearnedFormula(context, features),
           { label: "Sigmoid", latex: "\\sigma(z)=\\frac{1}{1+e^{-z}}" },
           { label: "Cross entropy", latex: "L=-y\\log(p)-(1-y)\\log(1-p)" },
         ],
@@ -831,6 +846,10 @@ function mathSections(
         title: "Split quality",
         body: "The tree searches for splits that make child groups purer than the parent group.",
         formulas: [
+          {
+            label: "Active row vector",
+            latex: `x=(${featureVectorLatex(features, firstRow)})`,
+          },
           { label: "Gini impurity", latex: "Gini=1-\\sum_{k=1}^{K}p_k^2" },
           { label: "Information gain", latex: "Gain=Impurity(parent)-\\sum_j\\frac{n_j}{n}Impurity(child_j)" },
         ],
@@ -843,6 +862,10 @@ function mathSections(
         body: "The SVM prefers a boundary that separates classes while keeping points far from the decision line.",
         formulas: [
           { label: "Hyperplane", latex: "w\\cdot x+b=0" },
+          {
+            label: "Active row score",
+            latex: `f(x)=w\\cdot(${featureVectorLatex(features, firstRow)})+b`,
+          },
           { label: "Margin", latex: "\\frac{2}{\\lVert w\\rVert}" },
           { label: "Hinge loss", latex: "\\max(0,1-y(w\\cdot x+b))" },
         ],
@@ -854,6 +877,10 @@ function mathSections(
         title: "Distance and voting",
         body: "KNN measures distance from the prediction point to stored rows, then votes among the nearest rows.",
         formulas: [
+          {
+            label: "Active point",
+            latex: `q=(${featureVectorLatex(features, firstRow)})`,
+          },
           { label: "Euclidean distance", latex: "d(x,q)=\\sqrt{\\sum_{j=1}^{n}(x_j-q_j)^2}" },
           { label: "Classification vote", latex: "\\hat{y}=mode(y_1,y_2,\\ldots,y_k)" },
         ],
@@ -865,6 +892,11 @@ function mathSections(
         title: "Assignment and centroid update",
         body: "K-Means alternates between assigning rows to centers and moving each center to the average of its assigned rows.",
         formulas: [
+          {
+            label: "Active customer point",
+            latex: `x_i=(${featureVectorLatex(features, firstRow)})`,
+          },
+          ...kmeansCentroidFormula(context),
           { label: "Assignment", latex: "c_i=\\arg\\min_k\\lVert x_i-\\mu_k\\rVert^2" },
           { label: "Centroid update", latex: "\\mu_k=\\frac{1}{|C_k|}\\sum_{x_i\\in C_k}x_i" },
           { label: "Inertia", latex: "\\sum_i\\lVert x_i-\\mu_{c_i}\\rVert^2" },
@@ -877,6 +909,10 @@ function mathSections(
         title: "Item similarity and weighted score",
         body: "The recommender compares item vectors across users and predicts a score from ratings on similar items.",
         formulas: [
+          {
+            label: "Active rating row",
+            latex: `r_{\\text{${textLatex(firstRow.userName)}} , \\text{${textLatex(firstRow.itemName)}}}=${latexValue(firstRow.rating)}`,
+          },
           { label: "Cosine similarity", latex: "sim(a,b)=\\frac{a\\cdot b}{\\lVert a\\rVert\\lVert b\\rVert}" },
           { label: "Predicted rating", latex: "\\hat{r}_{u,i}=\\frac{\\sum_j sim(i,j)r_{u,j}}{\\sum_j |sim(i,j)|}" },
         ],
@@ -888,6 +924,10 @@ function mathSections(
         title: "Forward pass and backpropagation",
         body: "A small neural network composes layers of weights and activations, then adjusts weights from the loss gradient.",
         formulas: [
+          {
+            label: "Active input vector",
+            latex: `x=(${featureVectorLatex(features, firstRow)})`,
+          },
           { label: "Hidden layer", latex: "h=ReLU(W_1x+b_1)" },
           { label: "Output", latex: "\\hat{y}=\\sigma(W_2h+b_2)" },
           { label: "Weight update", latex: "W:=W-\\alpha\\frac{\\partial L}{\\partial W}" },
@@ -897,4 +937,91 @@ function mathSections(
   };
 
   return bySlug[core.slug];
+}
+
+function rowBullets(fields: TrainingField[], row: DataRow): string[] {
+  return fields
+    .filter((field) => row[field.key] !== undefined)
+    .map((field) => `${field.label}: ${readableValue(field, row[field.key])}`);
+}
+
+function readableValue(field: TrainingField, value: string | number): string {
+  const suffix = field.unit ? ` ${field.unit}` : "";
+  return `${value}${suffix}`;
+}
+
+function latexValue(value: unknown): string {
+  if (typeof value === "number") {
+    return formatNumber(value, 2).replace(/,/g, "");
+  }
+  return `\\text{${textLatex(value)}}`;
+}
+
+function textLatex(value: unknown): string {
+  return String(value ?? "value").replace(/[\\{}]/g, "");
+}
+
+function featureVectorLatex(fields: TrainingField[], row: DataRow): string {
+  return fields.map((field) => latexValue(row[field.key])).join(", ");
+}
+
+function linearLearnedFormula(
+  context: ExplanationContext,
+  features: TrainingField[],
+  target?: TrainingField,
+): FormulaLine[] {
+  if (context.trainResult?.algorithmSlug !== "linear-regression") return [];
+  const payload = context.trainResult.model.payload as { weights?: number[] };
+  const weights = payload.weights;
+  if (!weights || weights.length < features.length + 1) return [];
+  const terms = features
+    .map((field, index) => `${formatNumber(weights[index], 3)}x_${index + 1}`)
+    .join("+")
+    .replace(/\+-/g, "-");
+  const bias = formatNumber(weights[features.length], 3);
+  return [
+    {
+      label: "Learned model after training",
+      latex: `\\hat{${target?.label ?? "y"}}=${terms}+${bias}`.replace(/\+-/g, "-"),
+    },
+  ];
+}
+
+function logisticLearnedFormula(
+  context: ExplanationContext,
+  features: TrainingField[],
+): FormulaLine[] {
+  if (context.trainResult?.algorithmSlug !== "logistic-regression") return [];
+  const payload = context.trainResult.model.payload as {
+    weights?: number[];
+    bias?: number;
+  };
+  if (!payload.weights || payload.bias === undefined) return [];
+  const terms = features
+    .map((_, index) => `${formatNumber(payload.weights?.[index] ?? 0, 3)}x_${index + 1}`)
+    .join("+")
+    .replace(/\+-/g, "-");
+  return [
+    {
+      label: "Learned logit after training",
+      latex: `z=${terms}+${formatNumber(payload.bias, 3)}`.replace(/\+-/g, "-"),
+    },
+  ];
+}
+
+function kmeansCentroidFormula(
+  context: ExplanationContext,
+): FormulaLine[] {
+  if (context.trainResult?.algorithmSlug !== "k-means") return [];
+  const payload = context.trainResult.model.payload as {
+    result?: { centroids?: number[][] };
+  };
+  const firstCentroid = payload.result?.centroids?.[0];
+  if (!firstCentroid) return [];
+  return [
+    {
+      label: "First learned centroid",
+      latex: `\\mu_1=(${firstCentroid.map((value) => formatNumber(value, 2)).join(", ")})`,
+    },
+  ];
 }

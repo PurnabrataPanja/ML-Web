@@ -11,6 +11,12 @@ export function formatNumber(value: number, digits = 2): string {
   });
 }
 
+export function formatIndianCurrencyLakh(value: number, digits = 2): string {
+  return `₹${round(value, digits).toLocaleString("en-IN", {
+    maximumFractionDigits: digits,
+  })} lakh`;
+}
+
 export function sigmoid(value: number): number {
   return 1 / (1 + Math.exp(-value));
 }
