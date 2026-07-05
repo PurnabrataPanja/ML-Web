@@ -509,6 +509,96 @@ export async function predictKMeans(
   };
 }
 
+export async function trainPca(
+  definition: DefinitionShape,
+  rows: DataRow[],
+  source: "user" | "sample",
+): Promise<TrainResult> {
+  const features = featureFields(definition.fields);
+  const raw = matrixFromRows(rows, features);
+  const scaler = fitScaler(raw);
+  const scaled = scaleMatrix(raw, scaler);
+  const covariance = covarianceMatrix(scaled);
+  const first = principalComponent(covariance, 0);
+  const deflated = deflateMatrix(covariance, first.value, first.vector);
+  let second = principalComponent(deflated, 1);
+  if (Math.abs(second.value) < 1e-8) {
+    second = { value: 0, vector: orthogonalVector(first.vector) };
+  }
+  const components = [first.vector, second.vector];
+  const eigenvalues = [Math.max(first.value, 0), Math.max(second.value, 0)];
+  const totalVariance = Math.max(
+    covariance.reduce((sum, row, index) => sum + Math.max(row[index], 0), 0),
+    eigenvalues.reduce((sum, value) => sum + value, 0),
+    1,
+  );
+  const explainedVariance = eigenvalues.map((value) => value / totalVariance);
+  const projected = scaled.map((row) => projectOntoComponents(row, components));
+
+  return {
+    algorithmSlug: definition.slug,
+    source,
+    rowCount: rows.length,
+    model: {
+      kind: definition.slug,
+      payload: { features, scaler, components, eigenvalues, explainedVariance, projected },
+      metadata: { components: 2 },
+    },
+    summary:
+      "Centered and scaled the rows, then found the two strongest directions of variation.",
+    metrics: [
+      {
+        label: "PC1 variance",
+        value: `${formatNumber(explainedVariance[0] * 100, 1)}%`,
+        tone: "good",
+      },
+      {
+        label: "PC2 variance",
+        value: `${formatNumber(explainedVariance[1] * 100, 1)}%`,
+      },
+      { label: "Rows projected", value: String(rows.length) },
+    ],
+    visual: {
+      type: "scatter",
+      xKey: "PC 1",
+      yKey: "PC 2",
+      groupKey: "row",
+      data: projected.map(([pc1, pc2], index) => ({
+        "PC 1": round(pc1, 2),
+        "PC 2": round(pc2, 2),
+        row: `Row ${index + 1}`,
+      })),
+    },
+  };
+}
+
+export async function predictPca(
+  _definition: DefinitionShape,
+  trainedModel: TrainedModel,
+  input: DataRow,
+): Promise<PredictionResult> {
+  const payload = trainedModel.payload as {
+    features: TrainingField[];
+    scaler: ReturnType<typeof fitScaler>;
+    components: number[][];
+    explainedVariance: number[];
+  };
+  const point = scalePoint(matrixFromRows([input], payload.features)[0], payload.scaler);
+  const [pc1, pc2] = projectOntoComponents(point, payload.components);
+  const explained = payload.explainedVariance
+    .slice(0, 2)
+    .reduce((sum, value) => sum + value, 0);
+
+  return {
+    title: "PCA projection",
+    value: `PC1 ${formatNumber(pc1, 2)}, PC2 ${formatNumber(pc2, 2)}`,
+    confidence: `${formatNumber(explained * 100, 1)}% variance in first two PCs`,
+    details: payload.features.map(
+      (field) => `${field.label}: ${input[field.key]}${field.unit ? ` ${field.unit}` : ""}`,
+    ),
+  };
+}
+
 export async function trainRecommendation(
   definition: DefinitionShape,
   rows: DataRow[],
@@ -762,4 +852,91 @@ function averageRating(
     .filter((row) => String(row[itemKey]) === item)
     .map((row) => Number(row[ratingKey]));
   return ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length;
+}
+
+function covarianceMatrix(matrix: number[][]): number[][] {
+  const columns = matrix[0]?.length ?? 0;
+  const denominator = Math.max(matrix.length - 1, 1);
+
+  return Array.from({ length: columns }, (_, rowIndex) =>
+    Array.from({ length: columns }, (_, columnIndex) => {
+      const total = matrix.reduce(
+        (sum, row) => sum + row[rowIndex] * row[columnIndex],
+        0,
+      );
+      return total / denominator;
+    }),
+  );
+}
+
+function principalComponent(
+  matrix: number[][],
+  seedOffset: number,
+): { value: number; vector: number[] } {
+  let vector = normalizeVector(
+    matrix.map((_, index) => (index === seedOffset % matrix.length ? 1 : 0.25)),
+  );
+
+  for (let iteration = 0; iteration < 80; iteration += 1) {
+    const next = multiplyMatrixVector(matrix, vector);
+    if (vectorMagnitude(next) < 1e-10) {
+      break;
+    }
+    vector = normalizeVector(next);
+  }
+
+  const value = dotProduct(vector, multiplyMatrixVector(matrix, vector));
+  return { value, vector };
+}
+
+function deflateMatrix(
+  matrix: number[][],
+  eigenvalue: number,
+  vector: number[],
+): number[][] {
+  return matrix.map((row, rowIndex) =>
+    row.map(
+      (value, columnIndex) =>
+        value - eigenvalue * vector[rowIndex] * vector[columnIndex],
+    ),
+  );
+}
+
+function orthogonalVector(vector: number[]): number[] {
+  if (vector.length < 2) {
+    return [1];
+  }
+
+  const candidate = [-vector[1], vector[0], ...vector.slice(2).map(() => 0)];
+  return normalizeVector(candidate);
+}
+
+function projectOntoComponents(
+  row: number[],
+  components: number[][],
+): [number, number] {
+  return [
+    dotProduct(row, components[0] ?? []),
+    dotProduct(row, components[1] ?? []),
+  ];
+}
+
+function multiplyMatrixVector(matrix: number[][], vector: number[]): number[] {
+  return matrix.map((row) => dotProduct(row, vector));
+}
+
+function dotProduct(a: number[], b: number[]): number {
+  return a.reduce((sum, value, index) => sum + value * (b[index] ?? 0), 0);
+}
+
+function normalizeVector(vector: number[]): number[] {
+  const magnitude = vectorMagnitude(vector);
+  if (magnitude === 0) {
+    return vector.map((_, index) => (index === 0 ? 1 : 0));
+  }
+  return vector.map((value) => value / magnitude);
+}
+
+function vectorMagnitude(vector: number[]): number {
+  return Math.sqrt(vector.reduce((sum, value) => sum + value ** 2, 0));
 }

@@ -6,11 +6,12 @@ import {
   CircleDot,
   GitFork,
   Network,
+  ScanLine,
   Sparkles,
   Waypoints,
 } from "lucide-react";
 import { algorithmCatalog } from "@/lib/algorithms";
-import type { AlgorithmSlug } from "@/lib/algorithms";
+import type { AlgorithmSlug, TaskType } from "@/lib/algorithms";
 
 const iconMap = {
   "linear-regression": ChartNoAxesCombined,
@@ -19,6 +20,7 @@ const iconMap = {
   svm: Waypoints,
   knn: CircleDot,
   "k-means": Sparkles,
+  pca: ScanLine,
   recommendation: Network,
   "deep-learning": BrainCircuit,
 } satisfies Record<AlgorithmSlug, typeof ChartNoAxesCombined>;
@@ -30,9 +32,18 @@ const accentMap = {
   rose: "border-rose-200 bg-rose-50 text-rose-800",
   emerald: "border-emerald-200 bg-emerald-50 text-emerald-800",
   cyan: "border-cyan-200 bg-cyan-50 text-cyan-800",
+  sky: "border-sky-200 bg-sky-50 text-sky-800",
   violet: "border-violet-200 bg-violet-50 text-violet-800",
   slate: "border-slate-200 bg-slate-50 text-slate-800",
 };
+
+const taskTypeLabels = {
+  regression: "regression",
+  classification: "classification",
+  clustering: "clustering",
+  recommendation: "recommendation",
+  "dimensionality-reduction": "reduction",
+} satisfies Record<TaskType, string>;
 
 export function AlgorithmCatalog() {
   return (
@@ -68,7 +79,7 @@ export function AlgorithmCatalog() {
           <div className="mt-5 grid gap-2 text-sm">
             <div className="flex items-center justify-between rounded-md bg-zinc-50 px-3 py-2">
               <span className="text-zinc-600">Algorithms</span>
-              <strong>8</strong>
+              <strong>{algorithmCatalog.length}</strong>
             </div>
             <div className="flex items-center justify-between rounded-md bg-zinc-50 px-3 py-2">
               <span className="text-zinc-600">Sample sizes</span>
@@ -91,9 +102,6 @@ export function AlgorithmCatalog() {
                 Pick one workspace and start training.
               </p>
             </div>
-            <span className="rounded-md bg-zinc-900 px-3 py-2 text-sm font-semibold text-white">
-              Static Vercel ready
-            </span>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -112,7 +120,7 @@ export function AlgorithmCatalog() {
                     <Icon aria-hidden="true" className="h-5 w-5" />
                   </div>
                   <span className="rounded-full bg-zinc-100 px-3 py-1 text-xs font-medium text-zinc-600">
-                    {algorithm.taskType}
+                    {taskTypeLabels[algorithm.taskType]}
                   </span>
                 </div>
                 <h2 className="mt-5 text-xl font-semibold tracking-tight">

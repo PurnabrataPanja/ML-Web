@@ -12,6 +12,7 @@ locally, run predictions, and read beginner plus math-focused explanations.
 - Support Vector Machine
 - K-Nearest Neighbor
 - K-Means Clustering
+- Principal Component Analysis (PCA)
 - Recommendation System
 - Deep Learning with TensorFlow.js
 

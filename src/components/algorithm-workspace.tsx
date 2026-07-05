@@ -26,6 +26,7 @@ import {
   type EditableRow,
   type PredictionResult,
   type SampleSize,
+  type TaskType,
   type TrainResult,
   type TrainingField,
 } from "@/lib/algorithms";
@@ -43,6 +44,14 @@ const tabs: Array<{ key: TabKey; label: string; icon: typeof Play }> = [
   { key: "predict", label: "Predict", icon: Play },
   { key: "learn", label: "Learn", icon: BookOpen },
 ];
+
+const taskTypeLabels = {
+  regression: "Regression",
+  classification: "Classification",
+  clustering: "Clustering",
+  recommendation: "Recommendation",
+  "dimensionality-reduction": "Dimension reduction",
+} satisfies Record<TaskType, string>;
 
 export function AlgorithmWorkspace({ slug }: AlgorithmWorkspaceProps) {
   const resolvedDefinition = getAlgorithm(slug);
@@ -199,7 +208,7 @@ export function AlgorithmWorkspace({ slug }: AlgorithmWorkspaceProps) {
           <div className="grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
             <div>
               <p className="text-sm font-semibold uppercase tracking-[0.18em] text-zinc-500">
-                {definition.taskType}
+                {taskTypeLabels[definition.taskType]}
               </p>
               <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">
                 {definition.name}

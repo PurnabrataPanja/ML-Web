@@ -5,6 +5,7 @@ export type AlgorithmSlug =
   | "svm"
   | "knn"
   | "k-means"
+  | "pca"
   | "recommendation"
   | "deep-learning";
 
@@ -14,6 +15,7 @@ export type TaskType =
   | "regression"
   | "classification"
   | "clustering"
+  | "dimensionality-reduction"
   | "recommendation";
 
 export type FieldType = "number" | "category" | "text";

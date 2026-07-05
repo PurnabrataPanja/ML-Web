@@ -5,6 +5,7 @@ import {
   predictKnn,
   predictLinearRegression,
   predictLogisticRegression,
+  predictPca,
   predictRecommendation,
   predictSvm,
   trainDecisionTree,
@@ -13,6 +14,7 @@ import {
   trainKnn,
   trainLinearRegression,
   trainLogisticRegression,
+  trainPca,
   trainRecommendation,
   trainSvm,
 } from "./engines";
@@ -290,6 +292,40 @@ const kmeansFields: TrainingField[] = [
     description: "Store or app visits per month.",
     min: 0,
     max: 100,
+  },
+];
+
+const pcaFields: TrainingField[] = [
+  {
+    key: "dailySteps",
+    label: "Daily steps",
+    type: "number",
+    role: "feature",
+    description: "Average daily step count.",
+    min: 0,
+    max: 40000,
+  },
+  {
+    key: "sleepHours",
+    label: "Sleep",
+    type: "number",
+    role: "feature",
+    description: "Average sleep per night.",
+    min: 0,
+    max: 16,
+    step: 0.1,
+    unit: "hours",
+  },
+  {
+    key: "screenHours",
+    label: "Screen time",
+    type: "number",
+    role: "feature",
+    description: "Average recreational screen time per day.",
+    min: 0,
+    max: 18,
+    step: 0.1,
+    unit: "hours",
   },
 ];
 
@@ -591,6 +627,43 @@ export const algorithms: AlgorithmDefinition[] = [
   ),
   defineAlgorithm(
     {
+      slug: "pca",
+      name: "Principal Component Analysis (PCA)",
+      shortName: "PCA",
+      taskType: "dimensionality-reduction",
+      summary: "Reduce several numeric columns into the strongest summary axes.",
+      problem: "Project wellness behavior data into PC1 and PC2.",
+      accent: "sky",
+      fields: pcaFields,
+      predictionFields: pcaFields,
+      sampleRows: [
+        { dailySteps: 4200, sleepHours: 5.8, screenHours: 7.2 },
+        { dailySteps: 5100, sleepHours: 6.1, screenHours: 6.5 },
+        { dailySteps: 6200, sleepHours: 6.6, screenHours: 5.8 },
+        { dailySteps: 7800, sleepHours: 7.1, screenHours: 4.8 },
+        { dailySteps: 9100, sleepHours: 7.4, screenHours: 3.9 },
+        { dailySteps: 10300, sleepHours: 7.8, screenHours: 3.4 },
+        { dailySteps: 3600, sleepHours: 5.4, screenHours: 8.1 },
+        { dailySteps: 6900, sleepHours: 6.9, screenHours: 5.1 },
+        { dailySteps: 11200, sleepHours: 8.0, screenHours: 2.8 },
+        { dailySteps: 8400, sleepHours: 7.2, screenHours: 4.3 },
+        { dailySteps: 4700, sleepHours: 5.9, screenHours: 7.4 },
+        { dailySteps: 7300, sleepHours: 6.8, screenHours: 5.0 },
+        { dailySteps: 9800, sleepHours: 7.6, screenHours: 3.6 },
+        { dailySteps: 12100, sleepHours: 8.2, screenHours: 2.5 },
+        { dailySteps: 5600, sleepHours: 6.3, screenHours: 6.2 },
+        { dailySteps: 8800, sleepHours: 7.0, screenHours: 4.2 },
+        { dailySteps: 3900, sleepHours: 5.5, screenHours: 8.4 },
+        { dailySteps: 10700, sleepHours: 7.9, screenHours: 3.1 },
+        { dailySteps: 6500, sleepHours: 6.7, screenHours: 5.6 },
+        { dailySteps: 11800, sleepHours: 8.1, screenHours: 2.7 },
+      ],
+    },
+    trainPca,
+    predictPca,
+  ),
+  defineAlgorithm(
+    {
       slug: "recommendation",
       name: "Recommendation System",
       shortName: "Recommend",
@@ -770,6 +843,17 @@ function algorithmSpecificLearning(slug: AlgorithmSlug): LearningSection[] {
         bullets: ["There are no labels during training.", "Cluster numbers are names, not rankings."],
       },
     ],
+    pca: [
+      {
+        title: "How the projection is produced",
+        body: "PCA standardizes each numeric column, rotates the coordinate system, and keeps the directions where the rows vary the most.",
+        bullets: [
+          "PC1 captures the largest pattern of variation in the table.",
+          "PC2 captures the next largest independent pattern.",
+          "PCA is unsupervised, so there is no target or answer column.",
+        ],
+      },
+    ],
     recommendation: [
       {
         title: "How the recommendation is produced",
@@ -903,6 +987,24 @@ function mathSections(
         ],
       },
     ],
+    pca: [
+      shared,
+      {
+        title: "Principal components and projection",
+        body: "PCA standardizes the active dataset, builds a covariance matrix, finds eigenvectors, and projects each row onto the top components.",
+        formulas: [
+          {
+            label: "Active input vector",
+            latex: `x=(${featureVectorLatex(features, firstRow)})`,
+          },
+          { label: "Column standardization", latex: "z_j=\\frac{x_j-\\mu_j}{\\sigma_j}" },
+          { label: "Covariance matrix", latex: "C=\\frac{1}{m-1}Z^TZ" },
+          { label: "Principal component", latex: "Cv_k=\\lambda_kv_k" },
+          ...pcaVarianceFormula(context),
+          { label: "Projection score", latex: "PC_k=z\\cdot v_k" },
+        ],
+      },
+    ],
     recommendation: [
       shared,
       {
@@ -1022,6 +1124,24 @@ function kmeansCentroidFormula(
     {
       label: "First learned centroid",
       latex: `\\mu_1=(${firstCentroid.map((value) => formatNumber(value, 2)).join(", ")})`,
+    },
+  ];
+}
+
+function pcaVarianceFormula(
+  context: ExplanationContext,
+): FormulaLine[] {
+  if (context.trainResult?.algorithmSlug !== "pca") return [];
+  const payload = context.trainResult.model.payload as {
+    explainedVariance?: number[];
+  };
+  const explained = payload.explainedVariance;
+  if (!explained || explained.length < 2) return [];
+
+  return [
+    {
+      label: "Learned explained variance",
+      latex: `PC_1=${formatNumber(explained[0] * 100, 1)}\\%,\\quad PC_2=${formatNumber(explained[1] * 100, 1)}\\%`,
     },
   ];
 }

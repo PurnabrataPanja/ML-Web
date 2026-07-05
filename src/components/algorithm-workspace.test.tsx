@@ -9,7 +9,7 @@ describe("algorithm catalog", () => {
     render(<AlgorithmCatalog />);
 
     expect(screen.getByRole("heading", { name: /learn algorithms/i })).toBeInTheDocument();
-    expect(screen.getAllByText(/open workspace/i)).toHaveLength(8);
+    expect(screen.getAllByText(/open workspace/i)).toHaveLength(9);
   });
 });
 
