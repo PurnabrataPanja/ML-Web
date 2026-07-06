@@ -23,6 +23,7 @@ import {
   toEditableRows,
   type AlgorithmSlug,
   type AlgorithmDefinition,
+  type DataRow,
   type EditableRow,
   type PredictionResult,
   type SampleSize,
@@ -67,12 +68,7 @@ export function AlgorithmWorkspace({ slug }: AlgorithmWorkspaceProps) {
   const [activeTab, setActiveTab] = useState<TabKey>("train");
   const [trainResult, setTrainResult] = useState<TrainResult | undefined>();
   const [predictionInput, setPredictionInput] = useState<EditableRow>(() =>
-    Object.fromEntries(
-      definition.predictionFields.map((field) => [
-        field.key,
-        String(definition.sampleRows[0]?.[field.key] ?? ""),
-      ]),
-    ),
+    predictionInputFromRow(definition),
   );
   const [prediction, setPrediction] = useState<PredictionResult | undefined>();
   const [error, setError] = useState<string | undefined>();
@@ -115,6 +111,7 @@ export function AlgorithmWorkspace({ slug }: AlgorithmWorkspaceProps) {
       const resolved = resolveTrainingRows(definition, rows, sampleSize);
       const result = await definition.train(resolved.rows, resolved.source);
       setTrainResult(result);
+      setPredictionInput(predictionInputFromRow(definition, resolved.rows[0]));
       setStatus(resolved.message);
       setActiveTab("predict");
     } catch (trainError) {
@@ -172,8 +169,10 @@ export function AlgorithmWorkspace({ slug }: AlgorithmWorkspaceProps) {
   }
 
   function changeSampleSize(size: SampleSize) {
+    const nextRows = loadRows(definition, size);
     setSampleSize(size);
-    setRows(loadRows(definition, size));
+    setRows(nextRows);
+    setPredictionInput(predictionInputFromRows(definition, nextRows, size));
     setTrainResult(undefined);
     setPrediction(undefined);
     setError(undefined);
@@ -181,14 +180,18 @@ export function AlgorithmWorkspace({ slug }: AlgorithmWorkspaceProps) {
   }
 
   function fillSamples() {
-    setRows(toEditableRows(definition.sampleRows.slice(0, sampleSize)));
+    const sampleRows = definition.sampleRows.slice(0, sampleSize);
+    setRows(toEditableRows(sampleRows));
+    setPredictionInput(predictionInputFromRow(definition, sampleRows[0]));
     setTrainResult(undefined);
     setPrediction(undefined);
     setStatus("Filled the table with the bundled sample rows.");
   }
 
   function clearRows() {
-    setRows(createBlankRows(definition, sampleSize));
+    const blankRows = createBlankRows(definition, sampleSize);
+    setRows(blankRows);
+    setPredictionInput(predictionInputFromRow(definition));
     setTrainResult(undefined);
     setPrediction(undefined);
     setStatus("Cleared the table. Training now falls back to sample data.");
@@ -687,6 +690,27 @@ function loadRows(
     window.localStorage.removeItem(key);
     return createBlankRows(definition, sampleSize);
   }
+}
+
+function predictionInputFromRows(
+  definition: AlgorithmDefinition,
+  rows: EditableRow[],
+  sampleSize: SampleSize,
+): EditableRow {
+  const resolved = resolveLearningRows(definition, rows, sampleSize);
+  return predictionInputFromRow(definition, resolved.rows[0]);
+}
+
+function predictionInputFromRow(
+  definition: AlgorithmDefinition,
+  row: DataRow = definition.sampleRows[0] ?? {},
+): EditableRow {
+  return Object.fromEntries(
+    definition.predictionFields.map((field) => [
+      field.key,
+      String(row[field.key] ?? ""),
+    ]),
+  );
 }
 
 interface FieldInputProps {

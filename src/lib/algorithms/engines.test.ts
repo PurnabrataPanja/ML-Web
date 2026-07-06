@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { algorithms } from "./definitions";
-import type { DataRow, TrainResult, TrainingField } from "./types";
+import type { AlgorithmDefinition, DataRow, PredictionResult, TrainResult, TrainingField } from "./types";
 
 describe("algorithm training engines", () => {
   it.each(algorithms.map((definition) => [definition.name, definition] as const))(
@@ -43,6 +43,56 @@ describe("algorithm training engines", () => {
       assertAlgorithmMath(slug, trained, rows);
     },
   );
+
+  it.each(algorithms.map((definition) => [definition.slug, definition] as const))(
+    "keeps prediction output tied to the current input for %s",
+    async (_slug, definition) => {
+      const rows = definition.sampleRows.slice(0, 5);
+      const trained = await definition.train(rows, "sample");
+      const input = predictionInputFromRow(definition, rows[0]);
+      const prediction = await definition.predict(trained.model, input);
+      const alternateRow =
+        rows.find((row) =>
+          definition.predictionFields.some((field) => row[field.key] !== input[field.key]),
+        ) ?? rows[1];
+      const detailText = prediction.details.join(" ");
+      const referencedValue = definition.predictionFields
+        .map((field) => String(input[field.key] ?? ""))
+        .filter(Boolean)
+        .find((value) => detailText.includes(value));
+
+      expect(referencedValue).toBeTruthy();
+      assertNoLeakedCodeOrInvalidNumbers(prediction);
+      if (alternateRow) {
+        const alternatePrediction = await definition.predict(
+          trained.model,
+          predictionInputFromRow(definition, alternateRow),
+        );
+        expect(visiblePredictionText(alternatePrediction)).not.toBe(
+          visiblePredictionText(prediction),
+        );
+      }
+    },
+  );
+
+  it("changes K-Means centroid evidence when the prediction input changes", async () => {
+    const definition = algorithms.find((algorithm) => algorithm.slug === "k-means");
+    if (!definition) {
+      throw new Error("K-Means definition is missing");
+    }
+
+    const rows = definition.sampleRows.slice(0, 20);
+    const trained = await definition.train(rows, "sample");
+    const frequentVisitor = { age: 24, annualSpendK: 10, visitsPerMonth: 16 };
+    const premiumVisitor = { age: 63, annualSpendK: 101, visitsPerMonth: 1 };
+    const firstPrediction = await definition.predict(trained.model, frequentVisitor);
+    const secondPrediction = await definition.predict(trained.model, premiumVisitor);
+
+    expect(serializePrediction(firstPrediction)).not.toBe(serializePrediction(secondPrediction));
+    expect(firstPrediction.value).toMatch(/Cluster \d: .+segment/);
+    expect(firstPrediction.details.join(" ")).toContain("Your input");
+    expect(firstPrediction.details.join(" ")).toContain("Nearest center");
+  });
 });
 
 function assertAlgorithmMath(
@@ -156,6 +206,38 @@ function assertAlgorithmMath(
       }
     }
   }
+}
+
+function predictionInputFromRow(
+  definition: AlgorithmDefinition,
+  row: DataRow,
+): DataRow {
+  return Object.fromEntries(
+    definition.predictionFields.map((field) => [field.key, row[field.key]]),
+  );
+}
+
+function assertNoLeakedCodeOrInvalidNumbers(prediction: PredictionResult) {
+  const text = visiblePredictionText(prediction);
+  expect(text).not.toMatch(/NaN|undefined|Infinity|\{\"|function\s|\[object Object\]/);
+}
+
+function visiblePredictionText(prediction: PredictionResult): string {
+  return [
+    prediction.title,
+    prediction.value,
+    prediction.confidence,
+    ...prediction.details,
+  ].join(" ");
+}
+
+function serializePrediction(prediction: PredictionResult): string {
+  return JSON.stringify({
+    title: prediction.title,
+    value: prediction.value,
+    confidence: prediction.confidence,
+    details: prediction.details,
+  });
 }
 
 function roundForTest(value: number, digits = 2): number {

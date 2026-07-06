@@ -33,6 +33,14 @@ type DefinitionShape = Pick<
   "slug" | "name" | "fields" | "targetField"
 >;
 
+interface KMeansCentroidProfile {
+  label: string;
+  descriptor: string;
+  center: number[];
+  size: number;
+  summary: string;
+}
+
 function requireTarget(definition: DefinitionShape): TrainingField {
   const field = targetField(definition.fields);
   if (!field) {
@@ -58,6 +66,118 @@ function labelRows(
     negative,
     numeric: actual.map((value) => (value === positive ? 1 : 0)),
   };
+}
+
+function formatFieldValue(
+  field: TrainingField,
+  value: string | number | undefined,
+): string {
+  if (value === undefined || value === "") {
+    return "blank";
+  }
+
+  return `${value}${field.unit ? ` ${field.unit}` : ""}`;
+}
+
+function formatFeatureInputs(fields: TrainingField[], input: DataRow): string[] {
+  return fields.map(
+    (field) => `${field.label}: ${formatFieldValue(field, input[field.key])}`,
+  );
+}
+
+function formatNumericFeatureValues(
+  fields: TrainingField[],
+  values: number[],
+  digits = 1,
+): string {
+  return fields
+    .map((field, index) => {
+      const value = values[index] ?? 0;
+      return `${field.label} ${formatNumber(value, digits)}${field.unit ? ` ${field.unit}` : ""}`;
+    })
+    .join(", ");
+}
+
+function unscalePoint(
+  point: number[],
+  scaler: ReturnType<typeof fitScaler>,
+): number[] {
+  return point.map(
+    (value, index) => value * scaler.deviations[index] + scaler.means[index],
+  );
+}
+
+function findFeatureIndex(
+  fields: TrainingField[],
+  pattern: RegExp,
+  fallback: number,
+): number {
+  const found = fields.findIndex(
+    (field) => pattern.test(field.key) || pattern.test(field.label),
+  );
+  if (found >= 0) return found;
+  return Math.max(0, Math.min(fallback, fields.length - 1));
+}
+
+function conciseFeatureName(field: TrainingField): string {
+  const label = field.label.toLowerCase();
+  if (label.includes("spend")) return "spend";
+  if (label.includes("visit")) return "visits";
+  if (label.includes("age")) return "age";
+  if (label.includes("income")) return "income";
+  if (label.includes("rating")) return "rating";
+  return label.replace(/^annual\s+|^monthly\s+/, "");
+}
+
+function bandFor(value: number, values: number[]): "low" | "medium" | "high" | "similar" {
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  if (Math.abs(max - min) < 1e-9) return "similar";
+
+  const ratio = (value - min) / (max - min);
+  if (ratio < 0.34) return "low";
+  if (ratio < 0.67) return "medium";
+  return "high";
+}
+
+function buildKMeansCentroidProfiles(
+  features: TrainingField[],
+  scaledCentroids: number[][],
+  scaler: ReturnType<typeof fitScaler>,
+  clusterSizes: number[],
+): KMeansCentroidProfile[] {
+  const centers = scaledCentroids.map((centroid) => unscalePoint(centroid, scaler));
+  const primaryIndex = findFeatureIndex(
+    features,
+    /spend|income|amount|price|rating|score|value/i,
+    1,
+  );
+  const secondaryIndex = findFeatureIndex(
+    features,
+    /visit|frequency|activity|count|order|session/i,
+    Math.min(2, features.length - 1),
+  );
+  const primaryValues = centers.map((center) => center[primaryIndex] ?? 0);
+  const secondaryValues = centers.map((center) => center[secondaryIndex] ?? 0);
+
+  return centers.map((center, index) => {
+    const primaryBand = bandFor(center[primaryIndex] ?? 0, primaryValues);
+    const secondaryBand = bandFor(center[secondaryIndex] ?? 0, secondaryValues);
+    const primaryName = conciseFeatureName(features[primaryIndex]);
+    const secondaryName = conciseFeatureName(features[secondaryIndex]);
+    const descriptor =
+      primaryIndex === secondaryIndex
+        ? `${primaryBand} ${primaryName} segment`
+        : `${primaryBand} ${primaryName}, ${secondaryBand} ${secondaryName} segment`;
+
+    return {
+      label: `Cluster ${index + 1}`,
+      descriptor,
+      center,
+      size: clusterSizes[index] ?? 0,
+      summary: formatNumericFeatureValues(features, center),
+    };
+  });
 }
 
 export async function trainLinearRegression(
@@ -137,9 +257,7 @@ export async function predictLinearRegression(
   return {
     title: `${payload.target.label} prediction`,
     value: formattedPrediction,
-    details: featureFields(definition.fields).map(
-      (field) => `${field.label}: ${input[field.key]}${field.unit ? ` ${field.unit}` : ""}`,
-    ),
+    details: formatFeatureInputs(featureFields(definition.fields), input),
   };
 }
 
@@ -253,7 +371,10 @@ export async function predictLogisticRegression(
     title: "Class prediction",
     value: predicted,
     confidence: `${formatNumber(Math.max(probability, 1 - probability) * 100, 1)}% confidence`,
-    details: [`Probability of ${payload.labels.positive}: ${formatNumber(probability * 100, 1)}%`],
+    details: [
+      `Probability of ${payload.labels.positive}: ${formatNumber(probability * 100, 1)}%`,
+      ...formatFeatureInputs(payload.features, input),
+    ],
   };
 }
 
@@ -332,7 +453,10 @@ export async function predictDecisionTree(
   return {
     title: "Tree leaf prediction",
     value: predicted,
-    details: ["The tree follows split questions from root to leaf using your feature values."],
+    details: [
+      `Encoded input path: ${point.map((value) => formatNumber(value, 2)).join(" -> ")}`,
+      ...formatFeatureInputs(payload.features, input),
+    ],
   };
 }
 
@@ -422,7 +546,10 @@ export async function predictSvm(
     title: "Margin-side prediction",
     value: predicted,
     confidence: `Margin ${formatNumber(margin, 2)}`,
-    details: ["Positive margin means one side of the boundary; negative margin means the other."],
+    details: [
+      `Scaled point: ${point.map((value) => formatNumber(value, 2)).join(", ")}`,
+      ...formatFeatureInputs(payload.features, input),
+    ],
   };
 }
 
@@ -506,10 +633,13 @@ export async function predictKnn(
     title: "Nearest-neighbor vote",
     value: predicted,
     confidence: `${neighbors.filter((neighbor) => neighbor.label === predicted).length}/3 nearest rows agree`,
-    details: neighbors.map(
-      (neighbor, index) =>
-        `Neighbor ${index + 1}: ${neighbor.label}, distance ${formatNumber(neighbor.distance, 2)}`,
-    ),
+    details: [
+      `Your input: ${formatNumericFeatureValues(payload.features, matrixFromRows([input], payload.features)[0])}`,
+      ...neighbors.map(
+        (neighbor, index) =>
+          `Neighbor ${index + 1}: ${neighbor.label}, distance ${formatNumber(neighbor.distance, 2)}`,
+      ),
+    ],
   };
 }
 
@@ -532,6 +662,12 @@ export async function trainKMeans(
     (_, clusterIndex) =>
       result.clusters.filter((cluster) => cluster === clusterIndex).length,
   );
+  const centroidProfiles = buildKMeansCentroidProfiles(
+    features,
+    result.centroids,
+    scaler,
+    clusterSizes,
+  );
 
   return {
     algorithmSlug: definition.slug,
@@ -539,7 +675,7 @@ export async function trainKMeans(
     rowCount: rows.length,
     model: {
       kind: definition.slug,
-      payload: { result, scaler, features },
+      payload: { result, scaler, features, centroidProfiles },
       metadata: { clusterCount },
     },
     summary: `Grouped the rows into ${clusterCount} clusters by repeatedly moving centroids.`,
@@ -547,7 +683,7 @@ export async function trainKMeans(
       title: "Customer segments formed",
       description: `This ${source} customer dataset was organized into ${clusterCount} behavior groups using scaled ${features.map((field) => field.label).join(", ")} values.`,
       insights: [
-        `Cluster sizes are ${clusterSizes.map((size, index) => `C${index + 1}: ${size}`).join(", ")}.`,
+        `Cluster profiles are ${centroidProfiles.map((profile) => `${profile.label}: ${profile.descriptor} (${profile.size} rows)`).join("; ")}.`,
         `Inertia is ${formatNumber(inertia, 2)}; lower values mean tighter groups for this dataset.`,
         "The scatter plot uses the first two features so you can see how rows separate visually.",
       ],
@@ -568,7 +704,7 @@ export async function trainKMeans(
       data: rows.map((row, index) => ({
         [features[0].label]: Number(row[features[0].key]),
         [features[1].label]: Number(row[features[1].key]),
-        cluster: `Cluster ${result.clusters[index] + 1}`,
+        cluster: `${centroidProfiles[result.clusters[index]].label}: ${centroidProfiles[result.clusters[index]].descriptor}`,
       })),
     },
   };
@@ -583,20 +719,36 @@ export async function predictKMeans(
     result: { centroids: number[][] };
     scaler: ReturnType<typeof fitScaler>;
     features: TrainingField[];
+    centroidProfiles?: KMeansCentroidProfile[];
   };
-  const point = scalePoint(matrixFromRows([input], payload.features)[0], payload.scaler);
+  const rawPoint = matrixFromRows([input], payload.features)[0];
+  const point = scalePoint(rawPoint, payload.scaler);
   const distances = payload.result.centroids.map((centroid) =>
     euclideanDistance(point, centroid),
   );
   const bestIndex = distances.indexOf(Math.min(...distances));
+  const profiles =
+    payload.centroidProfiles ??
+    buildKMeansCentroidProfiles(
+      payload.features,
+      payload.result.centroids,
+      payload.scaler,
+      payload.result.centroids.map(() => 0),
+    );
+  const bestProfile = profiles[bestIndex];
 
   return {
     title: "Closest centroid",
-    value: `Cluster ${bestIndex + 1}`,
-    confidence: `Distance ${formatNumber(distances[bestIndex], 2)}`,
-    details: distances.map(
-      (distance, index) => `Cluster ${index + 1}: distance ${formatNumber(distance, 2)}`,
-    ),
+    value: `${bestProfile.label}: ${bestProfile.descriptor}`,
+    confidence: `Nearest scaled distance ${formatNumber(distances[bestIndex], 2)}`,
+    details: [
+      `Your input: ${formatNumericFeatureValues(payload.features, rawPoint)}`,
+      `Nearest center: ${bestProfile.summary}`,
+      ...distances.map(
+        (distance, index) =>
+          `${profiles[index].label} (${profiles[index].descriptor}): distance ${formatNumber(distance, 2)}`,
+      ),
+    ],
   };
 }
 
@@ -836,7 +988,13 @@ export async function predictRecommendation(
     title: "Predicted rating",
     value: `${formatNumber(Math.min(5, Math.max(1, score)), 2)} / 5`,
     confidence: similarityTotal > 0 ? "Similarity weighted" : "Average fallback",
-    details: details.length ? details : ["No overlapping user ratings, so the item/global average was used."],
+    details: [
+      `Requested user: ${user}`,
+      `Requested item: ${item}`,
+      ...(details.length
+        ? details
+        : ["No overlapping user ratings, so the item/global average was used."]),
+    ],
   };
 }
 
@@ -949,7 +1107,10 @@ export async function predictDeepLearning(
     title: "Neural-network prediction",
     value: predicted,
     confidence: `${formatNumber(Math.max(probability, 1 - probability) * 100, 1)}% confidence`,
-    details: [`Output neuron probability: ${formatNumber(probability * 100, 1)}%`],
+    details: [
+      `Output neuron probability: ${formatNumber(probability * 100, 1)}%`,
+      ...formatFeatureInputs(payload.features, input),
+    ],
   };
 }
 

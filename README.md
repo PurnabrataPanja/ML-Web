@@ -12,7 +12,8 @@ sections. No login, backend, database, API key, or paid service is required.
 3. Enter rows manually or leave the table blank to use bundled sample data.
 4. Click `Train model`.
 5. Review the personalized model summary, metrics, and graph/table insight.
-6. Run a prediction from the generated input form.
+6. Run a prediction from the generated input form. After training, the form is
+   seeded from the active training rows or the bundled fallback rows.
 7. Open `Learn` for beginner theory and the in-depth mathematical model.
 
 ## Algorithms And Outputs
@@ -24,7 +25,7 @@ sections. No login, backend, database, API key, or paid service is required.
 | Decision Tree | Loan approval classification | Tree leaf class | Actual-vs-predicted confusion matrix |
 | Support Vector Machine | Spam classification | Margin-side class | Signed margin bars with decision boundary |
 | K-Nearest Neighbor | Fruit classification | Neighbor-vote class | KNN vote confusion matrix |
-| K-Means Clustering | Customer segmentation | Closest cluster | Cluster-colored scatter plot |
+| K-Means Clustering | Customer segmentation | Closest centroid profile and distance | Cluster-colored scatter plot |
 | Principal Component Analysis (PCA) | Dimensionality reduction | PC1 and PC2 projection | PCA projection scatter plot |
 | Recommendation System | Rating prediction | Predicted rating | Item cosine-similarity matrix |
 | Deep Learning | Weather play/no-play classification | Neural-network class and probability | Sigmoid output probability with 50% threshold |
@@ -40,7 +41,8 @@ sections. No login, backend, database, API key, or paid service is required.
 - SVM trains a linear separating boundary and visualizes each row's signed
   margin.
 - KNN stores scaled examples and predicts by nearest-neighbor voting.
-- K-Means clusters scaled data, reports inertia, and plots assigned groups.
+- K-Means clusters scaled data, reports inertia, names each segment from its
+  learned centroid values, and predicts by nearest centroid distance.
 - PCA standardizes numeric columns, builds a covariance matrix, extracts the top
   components, and projects rows into PC space.
 - Recommendation uses item-based collaborative filtering with cosine similarity
@@ -77,8 +79,8 @@ npm audit --omit=dev
 ```
 
 The test suite covers validation, fallback sample selection, training and
-prediction adapters, math-output invariants, graph metadata, recommendation
-similarity bounds, and workspace interactions.
+prediction adapters, input-sensitive prediction output, math-output invariants,
+graph metadata, recommendation similarity bounds, and workspace interactions.
 
 ## Browser QA Checklist
 
@@ -87,6 +89,8 @@ Before deployment, verify these flows in the browser:
 - Catalog shows all 9 algorithms.
 - Each algorithm can train with a blank table and uses sample fallback data.
 - Each algorithm can run prediction after training.
+- Changing prediction inputs changes the displayed value, probability, distance,
+  margin, neighbor evidence, projection, or recommendation evidence.
 - Each workspace shows a personalized model summary.
 - Each graph or matrix has a specific title and explains real model insight.
 - `Learn` contains beginner theory and formula-based Learn More content.
