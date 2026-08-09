@@ -102,14 +102,22 @@ Before deployment, verify these flows in the browser:
 1. Push the repository to GitHub.
 2. Import the repository in Vercel.
 3. Keep the framework preset as Next.js.
-4. Use the default build command:
+4. Use the install command:
+
+```bash
+npm ci
+```
+
+5. Use the build command:
 
 ```bash
 npm run build
 ```
 
-No environment variables are required. The app is suitable for Vercel's free
-static deployment path because it does not depend on a server runtime.
+No environment variables are required. The checked-in Next config uses
+`output: "export"`, so Vercel can deploy the pre-rendered static output. The
+app does not use `next/font/google` or other build-time network font fetches,
+which keeps the build reliable in Vercel and restricted CI environments.
 
 ## Project Structure
 
